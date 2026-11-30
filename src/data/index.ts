@@ -5,6 +5,7 @@ import { chapter4 } from './chapters/ch4';
 import { chapter5 } from './chapters/ch5';
 import { chapter6 } from './chapters/ch6';
 import { cheatsheetTabs } from './cheatsheet';
+import { MIDTERM_BLUEPRINT } from './blueprint';
 import { PAST_MIDTERM_EXAMS, pastMidtermExercises } from './exercises/pastMidterms';
 import { pastFinalExercises } from './exercises/pastFinals';
 import { ChapterContent, CheatsheetTab, ExamMetadata, Exercise } from '../types/content';
@@ -28,5 +29,5 @@ export const ALL_EXERCISES: Exercise[] = [
 
 export const CHEATSHEET_TABS: CheatsheetTab[] = cheatsheetTabs;
 
-export { PAST_MIDTERM_EXAMS };
+export { MIDTERM_BLUEPRINT, PAST_MIDTERM_EXAMS };
 export type { ExamMetadata };

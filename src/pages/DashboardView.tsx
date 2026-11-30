@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Award,
   AlertCircle,
+  Target,
 } from 'lucide-react';
 import { ChapterContent, ChapterId, ExamTheme, Exercise } from '../types/content';
 import { StudyProgress } from '../hooks/useStudyProgress';
@@ -19,7 +20,7 @@ interface DashboardViewProps {
   progress: StudyProgress;
   onOpenChapter: (id: ChapterId) => void;
   onOpenExercises: (filter?: { chapter?: ChapterId; theme?: ExamTheme; source?: Exercise['sourceType'] }) => void;
-  onOpenView: (view: 'cheatsheet' | 'flashcards' | 'simulator') => void;
+  onOpenView: (view: 'blueprint' | 'cheatsheet' | 'flashcards' | 'simulator') => void;
 }
 
 const THEMES: { id: ExamTheme; label: string; desc: string; chapterHint: string }[] = [
@@ -102,7 +103,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         </div>
         <div className="header-actions">
-          <button className="btn btn-primary" onClick={() => onOpenView('simulator')}>
+          <button className="btn btn-primary" onClick={() => onOpenView('blueprint')}>
+            <Target size={15} /> Q1–Q4 Blueprint & Boilerplates
+          </button>
+          <button className="btn" onClick={() => onOpenView('simulator')}>
             <Timer size={15} /> Timed Midterm Simulator
           </button>
           <button className="btn" onClick={() => onOpenView('cheatsheet')}>

@@ -132,3 +132,39 @@ export interface ExamMetadata {
   note?: string;
   durationMinutes: number;
 }
+
+export interface ExamSlotOccurrence {
+  examLabel: string;          // e.g., "Midterm 2023 Q1"
+  summary: string;            // Brief formula / task description (Markdown + LaTeX)
+  exerciseId: string;         // Must match an ID in ALL_EXERCISES
+}
+
+export interface LikelyVariant {
+  id: string;
+  title: string;
+  recognitionCue: string;     // How to spot this variant immediately on the exam
+  coreStrategy: string;       // Step-by-step method & exact theorems used
+  exampleIds: string[];       // Linked exercises in ALL_EXERCISES
+}
+
+export interface QuestionBoilerplate {
+  id: string;
+  title: string;
+  whenToUse: string;
+  theoremRefs: string[];
+  template: string;           // Block-by-block exam-ready proof template (Markdown + LaTeX)
+}
+
+export interface MidtermSlotBlueprint {
+  slotNumber: 1 | 2 | 3 | 4;
+  id: string;                 // e.g., "slot-q1"
+  title: string;              // e.g., "Supremum & Infimum of Sets"
+  chapters: ChapterId[];
+  theme: ExamTheme;
+  frequency: string;          // e.g., "6 / 6 midterms"
+  overview: string;
+  occurrences: ExamSlotOccurrence[];
+  likelyVariants: LikelyVariant[];
+  boilerplates: QuestionBoilerplate[];
+  graderChecklist: string[];
+}

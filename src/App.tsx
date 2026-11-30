@@ -6,24 +6,26 @@ import {
   ClipboardList,
   Layers,
   Timer,
+  Target,
   Search,
   Sun,
   Moon,
   Menu,
   X,
 } from 'lucide-react';
-import { CHAPTERS, ALL_EXERCISES, CHEATSHEET_TABS, PAST_MIDTERM_EXAMS } from './data';
+import { CHAPTERS, ALL_EXERCISES, CHEATSHEET_TABS, MIDTERM_BLUEPRINT, PAST_MIDTERM_EXAMS } from './data';
 import { ChapterId, CheatsheetTab, ExamTheme, Exercise } from './types/content';
 import { useStudyProgress } from './hooks/useStudyProgress';
 import { DashboardView } from './pages/DashboardView';
 import { ChapterStudyView } from './pages/ChapterStudyView';
 import { CheatsheetView } from './pages/CheatsheetView';
+import { BlueprintView } from './pages/BlueprintView';
 import { ExercisesView } from './pages/ExercisesView';
 import { FlashcardsView } from './pages/FlashcardsView';
 import { MidtermSimulatorView } from './pages/MidtermSimulatorView';
 import { SearchModal, SearchHit } from './components/SearchModal';
 
-type ViewMode = 'dashboard' | 'chapter' | 'cheatsheet' | 'exercises' | 'flashcards' | 'simulator';
+type ViewMode = 'dashboard' | 'blueprint' | 'chapter' | 'cheatsheet' | 'exercises' | 'flashcards' | 'simulator';
 
 export const App: React.FC = () => {
   const {
@@ -100,6 +102,12 @@ export const App: React.FC = () => {
         const el = document.getElementById(hit.targetId);
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 60);
+    } else if (hit.kind === 'blueprint') {
+      setView('blueprint');
+      setTimeout(() => {
+        const el = document.getElementById(hit.targetId);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
     }
   };
 
@@ -147,6 +155,15 @@ export const App: React.FC = () => {
             }}
           >
             <LayoutDashboard size={16} /> Overview
+          </button>
+          <button
+            className={`nav-item ${view === 'blueprint' ? 'active' : ''}`}
+            onClick={() => {
+              setView('blueprint');
+              setMobileNavOpen(false);
+            }}
+          >
+            <Target size={16} /> Q1–Q4 Blueprint
           </button>
           <button
             className={`nav-item ${view === 'cheatsheet' ? 'active' : ''}`}
@@ -224,6 +241,16 @@ export const App: React.FC = () => {
           />
         )}
 
+        {view === 'blueprint' && (
+          <BlueprintView
+            slots={MIDTERM_BLUEPRINT}
+            exercises={ALL_EXERCISES}
+            onOpenExercise={(exId) => openExercises({ highlightId: exId })}
+            onPracticeTheme={(theme) => openExercises({ theme })}
+            onOpenChapter={(cid) => openChapter(cid)}
+          />
+        )}
+
         {view === 'chapter' && (
           <ChapterStudyView
             chapters={CHAPTERS}
@@ -277,6 +304,7 @@ export const App: React.FC = () => {
         chapters={CHAPTERS}
         exercises={ALL_EXERCISES}
         cheatsheetTabs={CHEATSHEET_TABS}
+        blueprintSlots={MIDTERM_BLUEPRINT}
         onSelect={handleSearchSelect}
       />
     </div>

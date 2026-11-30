@@ -102,7 +102,7 @@ function collectStrings(value, loc, out) {
 
 async function main() {
   const data = await loadDataBundle();
-  const { CHAPTERS, ALL_EXERCISES, CHEATSHEET_TABS, PAST_MIDTERM_EXAMS } = data;
+  const { CHAPTERS, ALL_EXERCISES, CHEATSHEET_TABS, MIDTERM_BLUEPRINT, PAST_MIDTERM_EXAMS } = data;
 
   const errors = [];
   let mathCount = 0;
@@ -147,11 +147,28 @@ async function main() {
     }
   }
 
-  // 3. Parse every LaTeX formula with KaTeX strict error checking
+  // 3. Verify all blueprint exercise cross-references exist
+  for (const slot of MIDTERM_BLUEPRINT) {
+    for (const occ of slot.occurrences) {
+      if (!seenExIds.has(occ.exerciseId)) {
+        errors.push(`Blueprint ${slot.id} occurrence references missing exerciseId: ${occ.exerciseId}`);
+      }
+    }
+    for (const v of slot.likelyVariants) {
+      for (const exId of v.exampleIds) {
+        if (!seenExIds.has(exId)) {
+          errors.push(`Blueprint ${slot.id} variant ${v.id} references missing exampleId: ${exId}`);
+        }
+      }
+    }
+  }
+
+  // 4. Parse every LaTeX formula with KaTeX strict error checking
   const allStrings = [];
   collectStrings(CHAPTERS, 'CHAPTERS', allStrings);
   collectStrings(ALL_EXERCISES, 'ALL_EXERCISES', allStrings);
   collectStrings(CHEATSHEET_TABS, 'CHEATSHEET_TABS', allStrings);
+  collectStrings(MIDTERM_BLUEPRINT, 'MIDTERM_BLUEPRINT', allStrings);
 
   for (const { loc, text } of allStrings) {
     const segs = extractMathSegments(text);

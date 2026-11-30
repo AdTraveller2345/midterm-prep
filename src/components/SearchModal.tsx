@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Search, X, BookOpen, FileText, ClipboardList } from 'lucide-react';
-import { ChapterContent, CheatsheetTab, Exercise } from '../types/content';
+import { Search, X, BookOpen, FileText, ClipboardList, Target } from 'lucide-react';
+import { ChapterContent, CheatsheetTab, Exercise, MidtermSlotBlueprint } from '../types/content';
 import { MathText } from './MathText';
 
 export interface SearchHit {
   id: string;
-  kind: 'math-item' | 'exercise' | 'cheatsheet';
+  kind: 'math-item' | 'exercise' | 'cheatsheet' | 'blueprint';
   title: string;
   subtitle: string;
   snippet: string;
@@ -20,6 +20,7 @@ interface SearchModalProps {
   chapters: ChapterContent[];
   exercises: Exercise[];
   cheatsheetTabs: CheatsheetTab[];
+  blueprintSlots: MidtermSlotBlueprint[];
   onSelect: (hit: SearchHit) => void;
 }
 
@@ -29,6 +30,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   chapters,
   exercises,
   cheatsheetTabs,
+  blueprintSlots,
   onSelect,
 }) => {
   const [query, setQuery] = useState('');
@@ -109,8 +111,22 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       }
     }
 
+    for (const slot of blueprintSlots) {
+      for (const bp of slot.boilerplates) {
+        hits.push({
+          id: `hit-bp-${bp.id}`,
+          kind: 'blueprint',
+          title: bp.title,
+          subtitle: `Blueprint • Question ${slot.slotNumber}`,
+          snippet: bp.whenToUse.replace(/\$/g, '').slice(0, 110),
+          targetId: bp.id,
+          haystack: `question ${slot.slotNumber} q${slot.slotNumber} blueprint ${slot.title} ${bp.title} ${bp.whenToUse} ${bp.template}`.toLowerCase(),
+        });
+      }
+    }
+
     return hits;
-  }, [chapters, exercises, cheatsheetTabs]);
+  }, [chapters, exercises, cheatsheetTabs, blueprintSlots]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -160,6 +176,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                   {hit.kind === 'math-item' && <BookOpen size={14} color="var(--accent)" />}
                   {hit.kind === 'exercise' && <ClipboardList size={14} color="var(--prop-border)" />}
                   {hit.kind === 'cheatsheet' && <FileText size={14} color="var(--thm-border)" />}
+                  {hit.kind === 'blueprint' && <Target size={14} color="var(--warn-border)" />}
                   <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>
                     <MathText text={hit.title} inline />
                   </span>
