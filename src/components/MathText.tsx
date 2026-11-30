@@ -31,25 +31,25 @@ function escapeHtml(str: string): string {
 }
 
 /**
- * Splits a string into plain-text / inline-math / display-math segments,
- * then renders basic markdown (bold, italic, inline code) outside math.
+ * Replaces display math, inline math, and inline code with Private-Use-Area
+ * placeholders, then runs HTML escaping + bold/italic formatting across the
+ * full string so **bold $math$** and *italic $math$* work cleanly.
  */
 function renderInlineWithMath(input: string): string {
-  const tokens: { type: 'text' | 'inline-math' | 'display-math' | 'code'; value: string }[] = [];
-  let i = 0;
-  let buf = '';
-
-  const flushText = () => {
-    if (buf) {
-      tokens.push({ type: 'text', value: buf });
-      buf = '';
-    }
+  const placeholders: string[] = [];
+  const makeHolder = (html: string) => {
+    const idx = placeholders.length;
+    placeholders.push(html);
+    return `\uE000${idx}\uE001`;
   };
+
+  let out = '';
+  let i = 0;
 
   while (i < input.length) {
     // Escaped dollar \$
     if (input[i] === '\\' && input[i + 1] === '$') {
-      buf += '$';
+      out += '$';
       i += 2;
       continue;
     }
@@ -58,8 +58,7 @@ function renderInlineWithMath(input: string): string {
     if (input[i] === '$' && input[i + 1] === '$') {
       const end = input.indexOf('$$', i + 2);
       if (end !== -1) {
-        flushText();
-        tokens.push({ type: 'display-math', value: input.slice(i + 2, end) });
+        out += makeHolder(`<div class="math-display">${renderKatex(input.slice(i + 2, end), true)}</div>`);
         i = end + 2;
         continue;
       }
@@ -81,8 +80,7 @@ function renderInlineWithMath(input: string): string {
         j++;
       }
       if (found !== -1 && found > i + 1) {
-        flushText();
-        tokens.push({ type: 'inline-math', value: input.slice(i + 1, found) });
+        out += makeHolder(renderKatex(input.slice(i + 1, found), false));
         i = found + 1;
         continue;
       }
@@ -92,37 +90,52 @@ function renderInlineWithMath(input: string): string {
     if (input[i] === '`') {
       const end = input.indexOf('`', i + 1);
       if (end !== -1) {
-        flushText();
-        tokens.push({ type: 'code', value: input.slice(i + 1, end) });
+        out += makeHolder(`<code class="inline-code">${escapeHtml(input.slice(i + 1, end))}</code>`);
         i = end + 1;
         continue;
       }
     }
 
-    buf += input[i];
+    out += input[i];
     i++;
   }
-  flushText();
 
-  return tokens
-    .map((tok) => {
-      if (tok.type === 'display-math') {
-        return `<div class="math-display">${renderKatex(tok.value, true)}</div>`;
-      }
-      if (tok.type === 'inline-math') {
-        return renderKatex(tok.value, false);
-      }
-      if (tok.type === 'code') {
-        return `<code class="inline-code">${escapeHtml(tok.value)}</code>`;
-      }
-      let html = escapeHtml(tok.value);
-      // Bold **...**
-      html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-      // Italic *...* (avoid matching stray asterisks)
-      html = html.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
-      return html;
-    })
-    .join('');
+  let html = escapeHtml(out);
+  // Bold **...** (may span inline math/code placeholders and nested *italic*)
+  html = html.replace(/\*\*([^\n]+?)\*\*/g, '<strong>$1</strong>');
+  // Italic *...* (avoid matching stray single '*' like '(*)' or multiplication '2*3')
+  html = html.replace(/(^|[^*\w])\*([^\s*][^*\n]*?[^\s*]|[^\s*])\*(?!\*)/g, '$1<em>$2</em>');
+
+  return html.replace(/\uE000(\d+)\uE001/g, (_m, idx) => placeholders[Number(idx)] ?? '');
+}
+
+/** Splits a Markdown table row on `|` only outside `$...$` math spans. */
+function splitTableCells(row: string): string[] {
+  const trimmed = row.trim().replace(/^\|/, '').replace(/\|$/, '');
+  const cells: string[] = [];
+  let cur = '';
+  let inMath = false;
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i];
+    if (ch === '\\' && i + 1 < trimmed.length) {
+      cur += ch + trimmed[i + 1];
+      i++;
+      continue;
+    }
+    if (ch === '$') {
+      inMath = !inMath;
+      cur += ch;
+      continue;
+    }
+    if (ch === '|' && !inMath) {
+      cells.push(cur.trim());
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  cells.push(cur.trim());
+  return cells;
 }
 
 function renderMarkdownMath(source: string, inline: boolean): string {
@@ -174,7 +187,8 @@ function renderMarkdownMath(source: string, inline: boolean): string {
     }
   };
 
-  for (const rawLine of lines) {
+  for (let idx = 0; idx < lines.length; idx++) {
+    const rawLine = lines[idx];
     const trimmed = rawLine.trim();
 
     if (!trimmed) {
@@ -188,6 +202,31 @@ function renderMarkdownMath(source: string, inline: boolean): string {
       flushParagraph();
       closeLists();
       htmlParts.push(blocks[Number(blockMatch[1])]);
+      continue;
+    }
+
+    // Markdown table: header row followed by | --- | --- | separator row
+    if (
+      trimmed.startsWith('|') &&
+      idx + 1 < lines.length &&
+      /^\|(?:\s*:?-+:?\s*\|)+\s*$/.test(lines[idx + 1].trim())
+    ) {
+      flushParagraph();
+      closeLists();
+      const headers = splitTableCells(trimmed);
+      idx += 2; // skip header + separator
+      const rows: string[][] = [];
+      while (idx < lines.length && lines[idx].trim().startsWith('|')) {
+        rows.push(splitTableCells(lines[idx]));
+        idx++;
+      }
+      idx--; // adjust for outer loop increment
+
+      const thead = `<thead><tr>${headers.map((h) => `<th>${renderInlineWithMath(h)}</th>`).join('')}</tr></thead>`;
+      const tbody = `<tbody>${rows
+        .map((r) => `<tr>${r.map((c) => `<td>${renderInlineWithMath(c)}</td>`).join('')}</tr>`)
+        .join('')}</tbody>`;
+      htmlParts.push(`<div class="data-table-wrap"><table class="data-table">${thead}${tbody}</table></div>`);
       continue;
     }
 
